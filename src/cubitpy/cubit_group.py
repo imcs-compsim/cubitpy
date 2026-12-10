@@ -125,7 +125,13 @@ class CubitGroup(object):
             self.cubit.add_entity_to_group(
                 self._id,
                 add_value.id(),
-                add_value.get_geometry_type().get_cubit_string(),
+                add_value.get_object_type().get_cubit_string(),
+            )
+        elif isinstance(add_value, CubitGroup):
+            self.cubit.add_entity_to_group(
+                self._id,
+                add_value.id(),
+                cupy.cubit_items.group.get_cubit_string(),
             )
         elif isinstance(add_value, list):
             for item in add_value:
