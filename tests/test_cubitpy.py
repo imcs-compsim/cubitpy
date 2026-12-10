@@ -1508,9 +1508,9 @@ def test_group_get_item_ids():
     reference_results[cupy.geometry.surface] = [2, 3]
     reference_results[cupy.geometry.curve] = [3, 6]
     reference_results[cupy.geometry.vertex] = [1, 2, 3]
+    reference_results[cupy.geometry.body] = [1]
     reference_results[cupy.finite_element_object.node] = [3, 5, 6]
     reference_results[cupy.finite_element_object.hex] = [17, 27, 69]
-    reference_results[cupy.cubit_items.body] = [1]
     reference_results[cupy.cubit_items.group] = [2]
     assert reference_results == group_2.get_item_ids()
 
@@ -1519,6 +1519,55 @@ def test_group_get_item_ids():
     reference_results[cupy.geometry.curve] = [1, 3, 6]
     reference_results[cupy.finite_element_object.hex] = [7, 17, 27, 69]
     assert reference_results == group_2.get_item_ids(resolve_sub_groups=True)
+
+
+def test_group_get_pure_geometry_type():
+    """Test that the get_geometry_type method for groups works as expected."""
+
+    cubit = CubitPy()
+
+    brick_1 = cubit.brick(4, 2, 1)
+    brick_2 = cubit.brick(4, 2, 1)
+    group_1 = cubit.group()
+    group_1.add([brick_1, brick_2.volumes()[0]])
+    assert group_1.get_pure_geometry_type() == cupy.geometry.volume
+
+    vertices = [
+        cubit.create_vertex(0, 0, 0),
+        cubit.create_vertex(4, 0, 0),
+        cubit.create_vertex(4, 2, 0),
+        cubit.create_vertex(0, 2, 0),
+    ]
+    curves = [
+        cubit.create_curve(v1, v2)
+        for v1, v2 in zip(vertices, vertices[1:] + vertices[:1])
+    ]
+    surface_body = cubit.create_surface(curves)
+    group_2 = cubit.group()
+    group_2.add([surface_body, brick_1.surfaces()[3]])
+    assert group_2.get_pure_geometry_type() == cupy.geometry.surface
+
+
+def test_get_pure_geometry_type():
+    """Test that the get_pure_geometry_type method works as expected."""
+
+    cubit = CubitPy()
+
+    brick = cubit.brick(4, 2, 1)
+    assert brick.get_pure_geometry_type() == cupy.geometry.volume
+
+    vertices = [
+        cubit.create_vertex(0, 0, 0),
+        cubit.create_vertex(4, 0, 0),
+        cubit.create_vertex(4, 2, 0),
+        cubit.create_vertex(0, 2, 0),
+    ]
+    curves = [
+        cubit.create_curve(v1, v2)
+        for v1, v2 in zip(vertices, vertices[1:] + vertices[:1])
+    ]
+    surface_body = cubit.create_surface(curves)
+    assert surface_body.get_pure_geometry_type() == cupy.geometry.surface
 
 
 def test_reset_block():
@@ -2228,25 +2277,25 @@ def test_cmd_return():
     cubit = CubitPy()
 
     center = cubit.cmd_return("create vertex 0 0 0", cupy.geometry.vertex)
-    assert center.get_geometry_type() == cupy.geometry.vertex
+    assert center.get_object_type() == cupy.geometry.vertex
     assert center.id() == 1
 
     arc_1 = cubit.cmd_return(
         f"create curve arc center {formatter(center)} radius 1 full",
         cupy.geometry.curve,
     )
-    assert arc_1.get_geometry_type() == cupy.geometry.curve
+    assert arc_1.get_object_type() == cupy.geometry.curve
     assert arc_1.id() == 1
 
     center = cubit.cmd_return("create vertex 0.1 0 0", cupy.geometry.vertex)
-    assert center.get_geometry_type() == cupy.geometry.vertex
+    assert center.get_object_type() == cupy.geometry.vertex
     assert center.id() == 3
 
     arc_2 = cubit.cmd_return(
         f"create curve arc center {formatter(center)} radius 2 full",
         cupy.geometry.curve,
     )
-    assert arc_2.get_geometry_type() == cupy.geometry.curve
+    assert arc_2.get_object_type() == cupy.geometry.curve
     assert arc_2.id() == 2
 
     # We check the volume here as well, as in CoreForm a sheet body is created here that Cubit
@@ -2256,7 +2305,7 @@ def test_cmd_return():
         [cupy.geometry.surface, cupy.geometry.volume],
     )
     for surface in create_surface_geometry[cupy.geometry.surface]:
-        assert surface.get_geometry_type() == cupy.geometry.surface
+        assert surface.get_object_type() == cupy.geometry.surface
     assert [item.id() for item in create_surface_geometry[cupy.geometry.surface]] == [1]
     assert len(create_surface_geometry[cupy.geometry.volume]) == 0
 
@@ -2269,11 +2318,12 @@ def test_cmd_return():
             cupy.geometry.volume,
         ],
     )
-    assert len(sweep_geometry) == 4
+    assert len(sweep_geometry) == 5
     assert [item.id() for item in sweep_geometry[cupy.geometry.vertex]] == [5, 6]
     assert [item.id() for item in sweep_geometry[cupy.geometry.curve]] == [3, 4, 5, 6]
     assert [item.id() for item in sweep_geometry[cupy.geometry.surface]] == [2, 3, 4]
     assert [item.id() for item in sweep_geometry[cupy.geometry.volume]] == [1]
+    assert [item.id() for item in sweep_geometry[cupy.geometry.body]] == [1]
 
 
 def test_dump_numpy_array():

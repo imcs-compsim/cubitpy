@@ -30,7 +30,7 @@ def get_surface_center(surf):
     """Get a 3D point that has the local coordinated on the surface of (0,0),
     with the parameter space being ([-1,1],[-1,1])."""
 
-    if not surf.get_geometry_type() == cupy.geometry.surface:
+    if not surf.get_object_type() == cupy.geometry.surface:
         raise TypeError("Did not expect {}".format(type(surf)))
 
     range_u = surf.get_param_range_U()
@@ -85,7 +85,7 @@ def formatter(*args, geometry_type=None) -> str:
                 )
             return formatter(*argument, geometry_type=geometry_type)
         elif isinstance(argument, CubitGroup):
-            geometry_type = argument.get_geometry_type()
+            geometry_type = argument.get_pure_geometry_type()
             geometry_types.add(geometry_type)
             for item_id in argument.get_item_ids()[geometry_type]:
                 item_list.append(item_id)
@@ -94,7 +94,7 @@ def formatter(*args, geometry_type=None) -> str:
             # First check if the object is a body. In that case, we try to get the underlying
             # geometry (surface or volume).
             object_type = argument.get_object_type()
-            if object_type == cupy.cubit_items.body:
+            if object_type == cupy.geometry.body:
                 if argument.is_sheet_body():
                     geometry_type = cupy.geometry.surface
                     objects = argument.surfaces()
