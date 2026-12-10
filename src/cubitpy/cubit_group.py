@@ -26,6 +26,7 @@ from itertools import chain
 
 from cubitpy.conf import cupy
 from cubitpy.cubit_wrapper.cubit_wrapper_host import CubitObject
+from cubitpy.cubitpy_types import GeometryType
 
 
 class CubitGroup(object):
@@ -142,18 +143,27 @@ class CubitGroup(object):
         else:
             raise TypeError("Got wrong type {}!".format(type(add_value)))
 
-    def get_geometry_type(self):
+    def get_pure_geometry_type(self) -> GeometryType:
         """Return the geometry type of this group.
 
         This only works if the group contains a single type of geometry
         of finite element objects.
         """
 
-        group_items = self.get_item_ids()
+        # Get all IDs explicitly added to the group
+        group_items = self.get_item_ids(resolve_sub_groups=True)
+
+        # Resolve the bodies to their underlying geometry (surface or volume)
+        for body_id in group_items.pop(cupy.geometry.body, []):
+            body_object = self.cubit.body(body_id)
+            body_geometry_type = body_object.get_geometry_type()
+            group_items[body_geometry_type].append("dummy")
+
         group_keys = [key for key in group_items if len(group_items[key]) > 0]
         if not len(group_keys) == 1:
-            raise TypeError("Got wrong types in get_geometry_type")
-
+            raise TypeError(
+                f"Got multiple types {group_keys} in get_pure_geometry_type, this is not supported!"
+            )
         key = group_keys[0]
         if key in cupy.geometry:
             return key
@@ -171,7 +181,7 @@ class CubitGroup(object):
         ):
             return cupy.geometry.volume
         else:
-            raise TypeError("Error in get_geometry_type")
+            raise TypeError("Error in get_pure_geometry_type")
 
     def get_geometry_objects(self, item_type):
         """Get a list of all items in the group for the given geometry_type."""
@@ -191,6 +201,8 @@ class CubitGroup(object):
             return self.cubit.get_group_surfaces(self._id)
         elif item_type == cupy.geometry.volume:
             return self.cubit.get_group_volumes(self._id)
+        elif item_type == cupy.geometry.body:
+            return self.cubit.get_group_bodies(self._id)
 
         # Finite element items.
         elif item_type == cupy.finite_element_object.node:
@@ -209,8 +221,6 @@ class CubitGroup(object):
             return self.cubit.get_group_wedges(self._id)
 
         # Cubit items.
-        elif item_type == cupy.cubit_items.body:
-            return self.cubit.get_group_bodies(self._id)
         elif item_type == cupy.cubit_items.group:
             return self.cubit.get_group_groups(self._id)
 
@@ -262,13 +272,14 @@ class CubitGroup(object):
             Type of the finite elements.
         """
 
-        self_geometry = self.get_geometry_type()
+        self_geometry = self.get_pure_geometry_type()
         if (
             self_geometry != cupy.geometry.surface
             and self_geometry != cupy.geometry.volume
         ):
             raise NotImplementedError("This case is not implemented")
 
+        # TODO, use the get objects here
         group_items = self.get_item_ids()
         cubit_scheme, cubit_element_type = el_type.get_cubit_names()
 
@@ -303,7 +314,7 @@ class CubitGroup(object):
         self.cubit.cmd("set warning on")
 
         # Add all nodes that are part of faces and elements to the node set.
-        group_items = self.get_item_ids()
+        group_items = self.get_item_ids(resolve_sub_groups=True)
         nodes = []
         for mesh_item in cupy.finite_element_object:
             for i in group_items[mesh_item]:
