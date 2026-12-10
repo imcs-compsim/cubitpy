@@ -25,6 +25,7 @@ import copy
 import os
 import shutil
 import subprocess
+import sys
 from itertools import chain
 from pathlib import Path
 
@@ -1032,7 +1033,8 @@ def test_contact_condition_surface_to_surface():
 
 
 @pytest.mark.xfail(
-    reason="This test fails due to mismatching results on macOS and Linux"
+    sys.platform == "darwin",
+    reason="This test fails due to mismatching results on macOS and Linux",
 )
 def test_fluid_functionality():
     """Test fluid conditions and fluid mesh creation."""
@@ -1063,6 +1065,7 @@ def test_fluid_functionality():
     )
 
     # Compare the input file created for 4C.
+    cubit.dump("a.4C.yaml")
     compare_yaml(cubit, additional_identifier=CUBIT_VERSION_TESTING_IDENTIFIER)
 
 
@@ -2089,7 +2092,8 @@ def test_import_fluent_geometry():
 
 
 @pytest.mark.xfail(
-    reason="This test fails due to mismatching results on macOS and Linux"
+    sys.platform == "darwin",
+    reason="This test fails due to mismatching results on macOS and Linux",
 )
 def test_extrude_artery_of_aneurysm():
     """Extrude an arterial surface based on an aneurysm test case."""
@@ -2118,6 +2122,8 @@ def test_extrude_artery_of_aneurysm():
         n_layer=2,
         extrude_dir="outside",
     )
+
+    cubit.dump("b.4C.yaml")
 
     # Check the created volume.
     if cupy.is_coreform():
