@@ -1161,9 +1161,6 @@ def test_point_coupling():
     # Sort the node IDs, by doing so the results are independent of the ordering
     # of the node IDs returned by cubit (which can change between versions).
     node_ids_1 = surf[0].get_node_ids()
-    node_ids_1.sort()
-    node_ids_2 = surf[1].get_node_ids()
-    node_ids_2.sort()
 
     for node_id_1 in node_ids_1:
         coordinates_1 = np.array(cubit.get_nodal_coordinates(node_id_1))
@@ -1530,21 +1527,20 @@ def test_get_node_id_function():
     cubit = CubitPy()
     brick = create_brick(cubit, 1, 1, 1, mesh_interval=[2, 2, 2])
 
-    # Compare volume, surface, curve and vertex nodes.
+    # Compare body, volume, surface, curve and vertex nodes.
+    node_ids = brick.get_node_ids()
+    assert node_ids == list(range(1, 28))
+
     node_ids = brick.volumes()[0].get_node_ids()
-    node_ids.sort()
     assert node_ids == list(range(1, 28))
 
     node_ids = brick.surfaces()[3].get_node_ids()
-    node_ids.sort()
     assert node_ids == [4, 6, 7, 13, 15, 16, 19, 22, 23]
 
     node_ids = brick.curves()[4].get_node_ids()
-    node_ids.sort()
     assert node_ids == [10, 11, 12]
 
     node_ids = brick.vertices()[7].get_node_ids()
-    node_ids.sort()
     assert node_ids == [15]
 
 
