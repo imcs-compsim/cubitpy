@@ -87,8 +87,8 @@ def formatter(*args, geometry_type=None) -> str:
         elif isinstance(argument, CubitGroup):
             geometry_type = argument.get_pure_geometry_type()
             geometry_types.add(geometry_type)
-            for item_id in argument.get_item_ids()[geometry_type]:
-                item_list.append(item_id)
+            item_objects = argument.get_geometry_objects(geometry_type)
+            item_list.extend([item.id() for item in item_objects])
 
         elif isinstance(argument, CubitObject):
             # First check if the object is a body. In that case, we try to get the underlying

@@ -75,10 +75,9 @@ def create_brick(
 
     # Create the block in cubit.
     solid = cubit.brick(h_x, h_y, h_z)
-    volume = solid.volumes()[0]
 
     # Set the element type.
-    cubit.add_element_type(volume, el_type=element_type, **kwargs)
+    cubit.add_element_type(solid, el_type=element_type, **kwargs)
 
     # Set mesh properties.
     if mesh_interval is not None:
@@ -104,11 +103,11 @@ def create_brick(
 
     if mesh_factor is not None:
         # Set a cubit factor for the mesh size.
-        cubit.cmd("{} size auto factor {}".format(formatter(volume), mesh_factor))
+        cubit.cmd("{} size auto factor {}".format(formatter(solid), mesh_factor))
 
     # Mesh the created block.
     if mesh:
-        cubit.cmd("mesh {}".format(formatter(volume)))
+        cubit.cmd("mesh {}".format(formatter(solid)))
 
     return solid
 

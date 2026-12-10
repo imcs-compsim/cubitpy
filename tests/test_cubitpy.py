@@ -2573,6 +2573,9 @@ def test_object_formatter():
     brick_3 = cubit.cmd_return("brick x 1 y 2 z 3", cupy.geometry.volume)
     brick_4 = cubit.cmd_return("brick x 1 y 2 z 3", cupy.geometry.volume)
 
+    volume_group = cubit.group(add_value=[brick_1, "add volume 2"])
+    assert "volume 1 2" == formatter(volume_group)
+
     surface_group_1 = cubit.group(add_value="add surface with x_coord > 0.01")
 
     assert "volume 1 2 5 6" == formatter(brick_1, brick_2, brick_3, brick_4)
