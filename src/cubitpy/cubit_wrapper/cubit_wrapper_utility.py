@@ -24,27 +24,27 @@
 CUBIT_OBJECT_PREFIX = "cubitpy_object_"
 
 
-def object_to_id(obj):
+def object_to_transfer_data_list(obj, object_type):
     """Return list representing the cubit object.
 
     The first entry is the python id of the object, the second entry is
     the string representation.
     """
-    return [CUBIT_OBJECT_PREFIX + str(id(obj)), str(obj)]
+    return [CUBIT_OBJECT_PREFIX + str(id(obj)), str(obj), object_type]
 
 
-def cubit_item_to_id(cubit_data_list):
-    """Return the id from a cubit data list."""
-    if not isinstance(cubit_data_list, list):
-        return None
-    if len(cubit_data_list) == 0:
-        return None
-    if not isinstance(cubit_data_list[0], str):
-        return None
-    if cubit_data_list[0].startswith(CUBIT_OBJECT_PREFIX):
-        return int(cubit_data_list[0][len(CUBIT_OBJECT_PREFIX) :])
-    else:
-        return None
+def cubit_object_id_to_id(object_id):
+    """Return the id from a cubit object id."""
+    if isinstance(object_id, str) and object_id.startswith(CUBIT_OBJECT_PREFIX):
+        return int(object_id[len(CUBIT_OBJECT_PREFIX) :])
+    return None
+
+
+def cubit_return_list_to_id(return_list):
+    """Return the id from a cubit object id."""
+    if isinstance(return_list, list) and len(return_list) > 0:
+        return cubit_object_id_to_id(return_list[0])
+    return None
 
 
 def is_base_type(obj):
