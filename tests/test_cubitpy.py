@@ -25,6 +25,7 @@ import copy
 import os
 import shutil
 import subprocess
+from itertools import chain
 from pathlib import Path
 
 import numpy as np
@@ -71,6 +72,16 @@ PYTEST_PARAMETERIZE_EXO = [
     "export_exo,name",
     ((False, "without_exo"), (True, "with_exo")),
 ]
+
+
+def get_empty_items_dict() -> dict:
+    """Get an empty items dict that can be filled up for reference results."""
+    return {
+        item_type: []
+        for item_type in chain(
+            cupy.geometry, cupy.finite_element_object, cupy.cubit_items
+        )
+    }
 
 
 def check_tmp_dir():
@@ -1472,6 +1483,42 @@ def test_groups_multiple_sets(group_get_by):
     ]
     # Compare the input file created for 4C.
     compare_yaml(cubit)
+
+
+def test_group_get_item_ids():
+    """Test that the get_item_ids method works as expected.
+
+    This also tests that groups can be added to other groups.
+    """
+
+    cubit = CubitPy()
+    brick = cubit.brick(4, 2, 1)
+    brick.mesh()
+
+    group_1 = cubit.group(add_value="add surface 5 curve 1 hex 7")
+    group_2 = cubit.group()
+    group_2.add(
+        "add volume 1 surface 2 3 curve 3 6 vertex 1 2 3 node 3 5 6 hex 17 27 69"
+    )
+    group_2.add(brick)
+    group_2.add(group_1)
+
+    reference_results = get_empty_items_dict()
+    reference_results[cupy.geometry.volume] = [1]
+    reference_results[cupy.geometry.surface] = [2, 3]
+    reference_results[cupy.geometry.curve] = [3, 6]
+    reference_results[cupy.geometry.vertex] = [1, 2, 3]
+    reference_results[cupy.finite_element_object.node] = [3, 5, 6]
+    reference_results[cupy.finite_element_object.hex] = [17, 27, 69]
+    reference_results[cupy.cubit_items.body] = [1]
+    reference_results[cupy.cubit_items.group] = [2]
+    assert reference_results == group_2.get_item_ids()
+
+    del reference_results[cupy.cubit_items.group]
+    reference_results[cupy.geometry.surface] = [2, 3, 5]
+    reference_results[cupy.geometry.curve] = [1, 3, 6]
+    reference_results[cupy.finite_element_object.hex] = [7, 17, 27, 69]
+    assert reference_results == group_2.get_item_ids(resolve_sub_groups=True)
 
 
 def test_reset_block():
