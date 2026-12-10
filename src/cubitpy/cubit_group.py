@@ -21,6 +21,9 @@
 # THE SOFTWARE.
 """This file contains a class to represent groups in cubit."""
 
+from collections import defaultdict
+from itertools import chain
+
 from cubitpy.conf import cupy
 from cubitpy.cubit_wrapper.cubit_wrapper_host import CubitObject
 
@@ -206,52 +209,45 @@ class CubitGroup(object):
             return self.cubit.get_group_wedges(self._id)
 
         # Cubit items.
+        elif item_type == cupy.cubit_items.body:
+            return self.cubit.get_group_bodies(self._id)
         elif item_type == cupy.cubit_items.group:
             return self.cubit.get_group_groups(self._id)
 
         else:
             raise TypeError("Wrong item type.")
 
-    def _get_item_ids(self, group_items):
-        """Add all items in this group to group_items.
+    def get_item_ids(self, resolve_sub_groups: bool = False) -> dict:
+        """Get a dictionary with the IDs of all entries in this group.
 
-        Also add all items of contained subgroups.
+        Args:
+            resolve_sub_groups: bool
+                If True, the items of all sub-groups are also added to the result.
+                Default is False.
+
+        Returns:
+            dict: A dictionary where the keys are item types and the values are lists
+                of IDs of the explicitly added items in this group. If sub-groups are
+                resolved, the items of the sub-groups are also included.
         """
 
-        # Add entries from subgroups.
-        sub_groups = [
-            self.cubit.group(group_id=group_id)
-            for group_id in self.get_item_ids_from_type(cupy.cubit_items.group)
-        ]
-        for sub_group in sub_groups:
-            sub_group._get_item_ids(group_items)
+        # TODO: This function can be moved to the cubit client.
 
-        # Add entries from this group.
-        for geometry_type in cupy.geometry:
-            group_items[geometry_type].extend(
-                self.get_item_ids_from_type(geometry_type)
-            )
-        for fe_object in cupy.finite_element_object:
-            group_items[fe_object].extend(self.get_item_ids_from_type(fe_object))
+        group_items = defaultdict(set)
+        for item_type in chain(
+            cupy.geometry, cupy.finite_element_object, cupy.cubit_items
+        ):
+            group_items[item_type].update(self.get_item_ids_from_type(item_type))
 
-    def get_item_ids(self):
-        """Get a dictionary with the IDs of all entries in this group, this
-        also includes items in subgroups."""
+        if resolve_sub_groups:
+            # Recursively add items from sub-groups
+            for sub_group_id in group_items.pop(cupy.cubit_items.group):
+                sub_group = CubitGroup(self.cubit, group_from_id=sub_group_id)
+                sub_group_items = sub_group.get_item_ids(resolve_sub_groups=True)
+                for item_type, ids in sub_group_items.items():
+                    group_items[item_type].update(ids)
 
-        # Initialize the empty dictionary.
-        group_items = {}
-        for geometry_type in cupy.geometry:
-            group_items[geometry_type] = []
-        for fe_object in cupy.finite_element_object:
-            group_items[fe_object] = []
-
-        # Get all entries.
-        self._get_item_ids(group_items)
-
-        # Remove double entries.
-        for key in group_items.keys():
-            group_items[key] = list(set(group_items[key]))
-        return group_items
+        return {item_type: sorted(ids) for item_type, ids in group_items.items()}
 
     def add_to_block(self, block_id, el_type):
         """Add the items of this group to a block in cubit. If there are
