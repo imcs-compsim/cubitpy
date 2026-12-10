@@ -27,7 +27,7 @@ import os
 import shutil
 import sys
 from pathlib import Path, PureWindowsPath
-from typing import Any, Dict
+from typing import Any
 
 import yaml
 
@@ -62,7 +62,7 @@ class CubitOptions(object):
 
     def __init__(self):
         # This dict holds the configuration by the user.
-        self._config: Dict[str, Any] | None = None
+        self._config: dict[str, Any] | None = None
 
         # Try to load the default config.
         self.load_cubit_config(allow_missing=True)
@@ -119,7 +119,7 @@ class CubitOptions(object):
         """
         return self._get_config().get("message_handling", "default")
 
-    def _get_config(self) -> Dict[str, Any]:
+    def _get_config(self) -> dict[str, Any]:
         """Get the config dict or raise an error if not loaded."""
         if self._config is None:
             raise RuntimeError(
@@ -357,7 +357,7 @@ class CubitOptions(object):
         """Return True if cubitpy is running in remote mode."""
         return self._get_config()["cubitpy_mode"] == "remote"
 
-    def _require_remote(self) -> Dict[str, Any]:
+    def _require_remote(self) -> dict[str, Any]:
         """Return the remote_config section of the config file."""
         config = self._get_config()
         if config.get("cubitpy_mode") != "remote":

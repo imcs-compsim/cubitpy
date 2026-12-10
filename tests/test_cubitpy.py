@@ -2494,6 +2494,9 @@ def test_node_set_info_to_string_errors():
         string_to_node_set_info("abc")
 
 
+@pytest.mark.xfail(
+    not cupy.is_coreform(), reason="Warnings work differently on Cubit15"
+)
 def test_cubit_warnings_and_errors():
     """Test that cubit warnings and errors are handled correctly."""
 
