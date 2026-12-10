@@ -2426,13 +2426,7 @@ def test_cmd_return():
     assert len(create_surface_geometry[cupy.geometry.volume]) == 0
 
     sweep_geometry = cubit.cmd_return_dict(
-        f"sweep {formatter(surface)} perpendicular distance 2",
-        [
-            cupy.geometry.vertex,
-            cupy.geometry.curve,
-            cupy.geometry.surface,
-            cupy.geometry.volume,
-        ],
+        f"sweep {formatter(surface)} perpendicular distance 2"
     )
     assert len(sweep_geometry) == 5
     assert [item.id() for item in sweep_geometry[cupy.geometry.vertex]] == [5, 6]
