@@ -39,13 +39,16 @@ Note: The contents of `cubit_wrapper_utility.py` will be added to the start
 import os
 import sys
 import tempfile
+import types
 
 # Cubit constants
+cubit_module = "cubitpy_module"
 cubit_vertex = "cubitpy_vertex"
 cubit_curve = "cubitpy_curve"
 cubit_surface = "cubitpy_surface"
 cubit_volume = "cubitpy_volume"
 cubit_body = "cubitpy_body"
+cubit_mesh_import = "cubitpy_mesh_import"
 
 
 # Default parameters
@@ -65,6 +68,27 @@ def is_cubit_type(obj):
         return True
     else:
         return False
+
+
+def object_to_send(obj):
+    """Return the type of the cubit object."""
+    if isinstance(obj, cubit.Vertex):
+        object_type = cubit_vertex
+    elif isinstance(obj, cubit.Curve):
+        object_type = cubit_curve
+    elif isinstance(obj, cubit.Surface):
+        object_type = cubit_surface
+    elif isinstance(obj, cubit.Volume):
+        object_type = cubit_volume
+    elif isinstance(obj, cubit.Body):
+        object_type = cubit_body
+    elif isinstance(obj, cubit.MeshImport):
+        object_type = cubit_mesh_import
+    elif isinstance(obj, types.ModuleType):
+        object_type = cubit_module
+    else:
+        object_type = None
+    return object_to_transfer_data_list(obj, object_type)
 
 
 class DefaultMessageHandler:
@@ -142,7 +166,7 @@ import cubit
 
 cubit.init(parameters["init_arguments"])
 cubit_objects[id(cubit)] = cubit
-channel_send(object_to_id(cubit))
+channel_send(object_to_send(cubit))
 
 
 # Add a custom message handler to Cubit
@@ -231,18 +255,18 @@ while 1:
     # 'get_temp_dir': Get the temporary directory that is accessible by Cubit.
     # 'display_in_cubit': Launch cubit in the GUI.
 
-    if cubit_item_to_id(receive[0]) is not None:
+    if cubit_object_id_to_id(receive[0]) is not None:
         # The first item is an id for a cubit object. Return an attribute of
         # this object.
 
         # Get object and attribute name
-        call_object = cubit_objects[cubit_item_to_id(receive[0])]
+        call_object = cubit_objects[cubit_object_id_to_id(receive[0])]
         name = receive[1]
 
         def deserialize_item(item):
             """Deserialize the item, also if it contains nested nested
             lists."""
-            item_id = cubit_item_to_id(item)
+            item_id = cubit_object_id_to_id(item)
             if item_id is not None:
                 return cubit_objects[item_id]
             elif isinstance(item, tuple) or isinstance(item, list):
@@ -274,7 +298,7 @@ while 1:
                     return_list.append(item)
                 elif is_cubit_type(item):
                     cubit_objects[id(item)] = item
-                    return_list.append(object_to_id(item))
+                    return_list.append(object_to_send(item))
                 else:
                     raise TypeError(
                         "Expected string, int, float or cubit object! Got {}!".format(
@@ -286,7 +310,7 @@ while 1:
         elif is_cubit_type(cubit_return):
             # Store the object locally and return the id
             cubit_objects[id(cubit_return)] = cubit_return
-            channel_send(object_to_id(cubit_return))
+            channel_send(object_to_send(cubit_return))
 
         else:
             raise TypeError(
@@ -296,28 +320,12 @@ while 1:
             )
 
     elif receive[0] == "iscallable":
-        cubit_object = cubit_objects[cubit_item_to_id(receive[1])]
+        cubit_object = cubit_objects[cubit_object_id_to_id(receive[1])]
         channel_send(callable(getattr(cubit_object, receive[2])))
-
-    elif receive[0] == "get_object_type":
-        # Get the type of the cubit object
-        compare_object = cubit_objects[cubit_item_to_id(receive[1])]
-        if isinstance(compare_object, cubit.Vertex):
-            channel_send(cubit_vertex)
-        elif isinstance(compare_object, cubit.Curve):
-            channel_send(cubit_curve)
-        elif isinstance(compare_object, cubit.Surface):
-            channel_send(cubit_surface)
-        elif isinstance(compare_object, cubit.Volume):
-            channel_send(cubit_volume)
-        elif isinstance(compare_object, cubit.Body):
-            channel_send(cubit_body)
-        else:
-            channel_send(None)
 
     elif receive[0] == "get_self_dir":
         # Return a list with all callable methods of this object
-        cubit_object = cubit_objects[cubit_item_to_id(receive[1])]
+        cubit_object = cubit_objects[cubit_object_id_to_id(receive[1])]
         channel_send(
             [
                 [method_name, callable(getattr(cubit_object, method_name))]
@@ -327,7 +335,7 @@ while 1:
 
     elif receive[0] == "delete":
         # Get the id of the object to delete
-        cubit_id = cubit_item_to_id(receive[1])
+        cubit_id = cubit_object_id_to_id(receive[1])
         if cubit_id is None:
             raise TypeError("Expected cubit object! Got {}!".format(item))
 
