@@ -299,7 +299,7 @@ class CubitGroup(object):
         # nodes in this group. If there are elements in this group, there will
         # be a warning. This warning is explicitly deactivated here.
         self.cubit.cmd("set warning off")
-        self.cubit.cmd("nodeset {} group {}".format(nodeset_id, self._id))
+        self.cubit.cmd(f"nodeset {nodeset_id} group {self._id}")
         self.cubit.cmd("set warning on")
 
         # Add all nodes that are part of faces and elements to the node set.
@@ -312,8 +312,7 @@ class CubitGroup(object):
                 )
 
         # Add all nodes to the node set.
-        for i_node in nodes:
-            self.cubit.cmd("nodeset {} node {}".format(nodeset_id, i_node))
+        self.cubit.cmd(f"nodeset {nodeset_id} node {' '.join(map(str, nodes))}")
 
     def get_name(self, set_type):
         """Return the name for this set to be used in cubit.
