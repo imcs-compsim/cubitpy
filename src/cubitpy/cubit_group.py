@@ -156,7 +156,7 @@ class CubitGroup:
         # Resolve the bodies to their underlying geometry (surface or volume)
         for body_id in group_items.pop(cupy.geometry.body, []):
             body_object = self.cubit.body(body_id)
-            body_geometry_type = body_object.get_geometry_type()
+            body_geometry_type = body_object.get_pure_geometry_type()
             group_items[body_geometry_type].append("dummy")
 
         group_keys = [key for key in group_items if len(group_items[key]) > 0]
