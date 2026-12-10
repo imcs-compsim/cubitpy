@@ -1637,6 +1637,47 @@ def test_group_get_geometry_items():
             assert item_ids == reference_results[group_type][target_type]
 
 
+def test_group_finite_element_object_in_sub_groups():
+    """Test that finite element objects are correctly handled in sub-groups."""
+
+    cubit = CubitPy()
+
+    brick_1 = cubit.brick(1, 4, 1)
+    cubit.cmd(f"{formatter(brick_1)} size auto factor 10")
+    brick_1.mesh()
+
+    brick_2 = cubit.brick(1, 4, 1)
+    cubit.cmd(f"{formatter(brick_2)} size auto factor 10")
+    cubit.cmd(f"move {formatter(brick_2)} x 2 include_merged")
+    brick_2.mesh()
+
+    group = cubit.group()
+    group.add("add hex 1 2")
+    sub_group = cubit.group(add_value="add hex 5 6")
+    group.add(sub_group)
+
+    cubit.add_element_type(group, cupy.element_type.hex8)
+
+    group = cubit.group()
+    group.add("add hex 1 node 4")
+    sub_group = cubit.group(add_value="add hex 5 node 24")
+    group.add(sub_group)
+
+    cubit.add_node_set(
+        group,
+        bc_type=cupy.bc_type.dirichlet,
+        geometry_type=cupy.geometry.vertex,
+        bc_description={
+            "NUMDOF": 3,
+            "ONOFF": [1, 1, 1],
+            "VAL": [0, 0, 0],
+            "FUNCT": [0, 0, 0],
+        },
+    )
+
+    compare_yaml(cubit)
+
+
 def test_group_get_pure_geometry_type():
     """Test that the get_geometry_type method for groups works as expected."""
 
@@ -2428,12 +2469,11 @@ def test_cmd_return():
     sweep_geometry = cubit.cmd_return_dict(
         f"sweep {formatter(surface)} perpendicular distance 2"
     )
-    assert len(sweep_geometry) == 5
+    assert len(sweep_geometry) == 4
     assert [item.id() for item in sweep_geometry[cupy.geometry.vertex]] == [5, 6]
     assert [item.id() for item in sweep_geometry[cupy.geometry.curve]] == [3, 4, 5, 6]
     assert [item.id() for item in sweep_geometry[cupy.geometry.surface]] == [2, 3, 4]
     assert [item.id() for item in sweep_geometry[cupy.geometry.volume]] == [1]
-    assert [item.id() for item in sweep_geometry[cupy.geometry.body]] == [1]
 
 
 def test_dump_numpy_array():

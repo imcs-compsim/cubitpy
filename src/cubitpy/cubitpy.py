@@ -37,7 +37,7 @@ from cubitpy.cubit_to_fourc_input import (
     add_node_sets_external_geometry,
     get_input_file_with_mesh,
 )
-from cubitpy.cubit_utility import node_set_info_to_string
+from cubitpy.cubit_utility import formatter, node_set_info_to_string
 from cubitpy.cubit_wrapper.cubit_wrapper_file_transfer import transfer_file_from_remote
 from cubitpy.cubit_wrapper.cubit_wrapper_host import CubitConnect
 
@@ -207,16 +207,12 @@ class CubitPy(object):
 
         if not isinstance(item, CubitGroup):
             cubit_scheme, cubit_element_type = el_type.get_cubit_names()
-            object_type_string = item.get_object_type().get_cubit_string()
+            object_string = formatter(item)
 
             # Set the meshing scheme for this element type.
-            self.cubit.cmd(
-                "{} {} scheme {}".format(object_type_string, item.id(), cubit_scheme)
-            )
+            self.cubit.cmd(f"{object_string} scheme {cubit_scheme}")
 
-            self.cubit.cmd(
-                "block {} {} {}".format(block_id, object_type_string, item.id())
-            )
+            self.cubit.cmd(f"block {block_id} {object_string}")
             self.cubit.cmd(
                 "block {} element type {}".format(block_id, cubit_element_type)
             )
@@ -563,7 +559,12 @@ class CubitPy(object):
         """
 
         if geometry_types is None:
-            geometry_types = list(cupy.geometry)
+            geometry_types = [
+                cupy.geometry.vertex,
+                cupy.geometry.curve,
+                cupy.geometry.surface,
+                cupy.geometry.volume,
+            ]
 
         # Store the already existing ids for all requested geometry types.
         geometry_ids_before = {

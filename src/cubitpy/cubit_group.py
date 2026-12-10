@@ -346,21 +346,18 @@ class CubitGroup:
         ):
             raise NotImplementedError("This case is not implemented")
 
-        group_items = self.get_item_ids(resolve_sub_groups=True)
+        group_items = self.get_geometry_objects(self_geometry)
         cubit_scheme, cubit_element_type = el_type.get_cubit_names()
 
         # Set element type and meshing scheme for each geometry item in the group.
-        for geometry_type in [self_geometry, cupy.geometry.body]:
-            for i in group_items[geometry_type]:
-                self.cubit.cmd(
-                    "{} {} scheme {}".format(
-                        geometry_type.get_cubit_string(), i, cubit_scheme
-                    )
+        for item in group_items:
+            self.cubit.cmd(
+                "{} {} scheme {}".format(
+                    self_geometry.get_cubit_string(), item.id(), cubit_scheme
                 )
-                self.cubit.cmd(
-                    "block {} element type {}".format(block_id, cubit_element_type)
-                )
+            )
 
+        self.cubit.cmd("block {} element type {}".format(block_id, cubit_element_type))
         self.cubit.cmd(f"block {block_id} add group {self._id}")
 
     def add_to_nodeset(self, nodeset_id):
