@@ -30,10 +30,14 @@ import execnet
 import numpy as np
 
 from cubitpy.conf import CubitPyWarning, GeometryType, cupy
-from cubitpy.cubit_wrapper.cubit_wrapper_utility import cubit_item_to_id, is_base_type
+from cubitpy.cubit_wrapper.cubit_wrapper_utility import (
+    cubit_object_id_to_id,
+    cubit_return_list_to_id,
+    is_base_type,
+)
 
 
-class CubitConnect(object):
+class CubitConnect:
     """This class holds a connection to a cubit python interpreter and
     initializes cubit there.
 
@@ -86,13 +90,13 @@ class CubitConnect(object):
         }
 
         # Initialize cubit in the client and create the linking object here
-        cubit_id = self.send_and_return(parameters)
-        if cubit_id is None:
+        cubit_data_list = self.send_and_return(parameters)
+        if cubit_data_list is None:
             raise RuntimeError(
                 "Could not initialize cubit in the client! "
                 "Likely due to a missing license."
             )
-        self.cubit = CubitObjectMain(self, cubit_id)
+        self.cubit = cubit_object_factory(self, cubit_data_list)
 
         def cleanup_execnet_gateway():
             """We need to register a function called at interpreter shutdown
@@ -178,7 +182,7 @@ class CubitConnect(object):
                         arguments.append(serialize_item(sub_item))
                     return arguments
                 elif isinstance(item, CubitObject):
-                    return item.cubit_id
+                    return item.object_id
                 elif isinstance(item, float):
                     return float(item)
                 elif isinstance(item, int):
@@ -195,19 +199,19 @@ class CubitConnect(object):
 
             # Call the method on the cubit object
             cubit_return = self.send_and_return(
-                [cubit_object.cubit_id, name, arguments]
+                [cubit_object.object_id, name, arguments]
             )
 
             # Check if the return value is a cubit object
-            if cubit_item_to_id(cubit_return) is not None:
-                return CubitObject(self, cubit_return)
+            if cubit_return_list_to_id(cubit_return) is not None:
+                return cubit_object_factory(self, cubit_return)
             elif isinstance(cubit_return, list):
                 # If the return value is a list, check if any entry of the list
                 # is a cubit object
                 return_list = []
                 for item in cubit_return:
-                    if cubit_item_to_id(item) is not None:
-                        return_list.append(CubitObject(self, item))
+                    if cubit_return_list_to_id(item) is not None:
+                        return_list.append(cubit_object_factory(self, item))
                     elif is_base_type(item):
                         return_list.append(item)
                     else:
@@ -226,37 +230,46 @@ class CubitConnect(object):
 
         # Depending on the type of attribute, return the attribute value or a
         # callable function
-        if self.send_and_return(["iscallable", cubit_object.cubit_id, name]):
+        if self.send_and_return(["iscallable", cubit_object.object_id, name]):
             return function
         else:
             return function()
 
 
-class CubitObject(object):
+class CubitObjectBase:
     """This class holds a link to a cubit object in the client.
 
     Methods that are called on this class will 'really' be called in the
     client.
     """
 
-    def __init__(self, cubit_connect: CubitConnect, cubit_data_list: list):
+    def __init__(
+        self,
+        cubit_connect: CubitConnect,
+        object_id: str,
+        object_name: str,
+        object_type=None,
+    ):
         """Initialize the object.
 
         Args:
             cubit_connect:
                 A link to the cubit_connect object that will be used to call
                 methods.
-            cubit_data_list:
-                A list of strings that contains info about the cubit object.
-                The first item is the id of this object in th client.
+            object_id:
+                The id of the object in the client.
+            object_name:
+                The name of the object in the client.
         """
 
         # Check formatting of cubit_id
-        if cubit_item_to_id(cubit_data_list) is None:
-            raise TypeError("Wrong type {}".format(cubit_data_list))
+        if cubit_object_id_to_id(object_id) is None:
+            raise TypeError("Wrong object id {}".format(object_id))
 
         self.cubit_connect = cubit_connect
-        self.cubit_id = cubit_data_list
+        self.object_id = object_id
+        self.object_name = object_name
+        self.object_type = object_type
 
     def __getattribute__(self, name, *args, **kwargs):
         """This function gets called for each attribute in this object. First
@@ -272,6 +285,38 @@ class CubitObject(object):
             return object.__getattribute__(self, name, *args, **kwargs)
         except AttributeError:
             return self.cubit_connect.get_attribute(self, name)
+
+    def __del__(self):
+        """When this object is deleted, the object in the client can also be
+        deleted."""
+        self.cubit_connect.send_and_return(["delete", self.object_id])
+
+    def __str__(self):
+        """Return the string from the client."""
+        return '<CubitObject>"' + self.object_name + '"'
+
+    def get_self_dir(self):
+        """Return a list of all cubit child items of this object.
+
+        Also return a flag if the child item is callable or not.
+        """
+        return self.cubit_connect.send_and_return(["get_self_dir", self.object_id])
+
+    def get_methods(self):
+        """Return a list of all callable cubit methods for this object."""
+        return [method for method, callable in self.get_self_dir() if callable]
+
+    def get_attributes(self):
+        """Return a list of all non callable cubit methods for this object."""
+        return [method for method, callable in self.get_self_dir() if not callable]
+
+
+class CubitObject(CubitObjectBase):
+    """This class holds a link to a cubit object such as as Geometry or a Body.
+
+    Methods that are called on this class will 'really' be called in the
+    client.
+    """
 
     def __eq__(self, other):
         """Compare two cubit objects based on their type and IDs."""
@@ -290,51 +335,9 @@ class CubitObject(object):
         """
         return hash((self.get_object_type(), self.id()))
 
-    def __del__(self):
-        """When this object is deleted, the object in the client can also be
-        deleted."""
-        self.cubit_connect.send_and_return(["delete", self.cubit_id])
-
-    def __str__(self):
-        """Return the string from the client."""
-        return '<CubitObject>"' + self.cubit_id[1] + '"'
-
-    def get_self_dir(self):
-        """Return a list of all cubit child items of this object.
-
-        Also return a flag if the child item is callable or not.
-        """
-        return self.cubit_connect.send_and_return(["get_self_dir", self.cubit_id])
-
-    def get_methods(self):
-        """Return a list of all callable cubit methods for this object."""
-        return [method for method, callable in self.get_self_dir() if callable]
-
-    def get_attributes(self):
-        """Return a list of all non callable cubit methods for this object."""
-        return [method for method, callable in self.get_self_dir() if not callable]
-
     def get_object_type(self):
         """Return the type of this object."""
-        string_representation = self.cubit_connect.send_and_return(
-            ["get_object_type", self.cubit_id]
-        )
-        if string_representation is None:
-            raise TypeError("Could not get object type for {}".format(self.cubit_id))
-        mapping = {
-            "cubitpy_vertex": cupy.geometry.vertex,
-            "cubitpy_curve": cupy.geometry.curve,
-            "cubitpy_surface": cupy.geometry.surface,
-            "cubitpy_volume": cupy.geometry.volume,
-            "cubitpy_body": cupy.cubit_items.body,
-        }
-        if string_representation not in mapping:
-            raise TypeError(
-                "Unknown object type {} for {}".format(
-                    string_representation, self.cubit_id
-                )
-            )
-        return mapping[string_representation]
+        return self.object_type
 
     def get_geometry_type(self) -> GeometryType:
         """Return the type of this item."""
@@ -354,10 +357,45 @@ class CubitObject(object):
         )
 
 
-class CubitObjectMain(CubitObject):
+class CubitObjectMain(CubitObjectBase):
     """The main cubit object will be of this type, it can not delete itself."""
 
     def __del__(self):
         """Overwrite the default, because we don't want to delete any objects
         on the client if this main object is deleted."""
         pass
+
+
+def cubit_object_factory(cubit_connect: CubitConnect, cubit_data_list: list):
+    """Return a cubit object based on the cubit data list."""
+    if not isinstance(cubit_data_list, list):
+        raise TypeError(f"Expected a list, got {cubit_data_list}")
+    if len(cubit_data_list) < 3:
+        raise TypeError(
+            f"Expected a list with at least 3 entries, got {cubit_data_list}"
+        )
+
+    object_type_mapping = {
+        "cubitpy_vertex": cupy.geometry.vertex,
+        "cubitpy_curve": cupy.geometry.curve,
+        "cubitpy_surface": cupy.geometry.surface,
+        "cubitpy_volume": cupy.geometry.volume,
+        "cubitpy_body": cupy.cubit_items.body,
+    }
+
+    object_type = cubit_data_list[2]
+    if object_type == "cubitpy_module":
+        return CubitObjectMain(cubit_connect, cubit_data_list[0], cubit_data_list[1])
+    elif object_type == "cubitpy_mesh_import":
+        return CubitObject(
+            cubit_connect, cubit_data_list[0], cubit_data_list[1], "cubitpy_mesh_import"
+        )
+    elif object_type in object_type_mapping:
+        return CubitObject(
+            cubit_connect,
+            cubit_data_list[0],
+            cubit_data_list[1],
+            object_type_mapping[object_type],
+        )
+    else:
+        raise TypeError(f"Unknown object type {object_type} for {cubit_data_list}")
