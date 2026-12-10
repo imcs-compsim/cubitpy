@@ -203,25 +203,19 @@ class CubitPy(object):
             "block", self.blocks, self.cubit.get_block_id_list(), block_id
         )
 
-        # Get element type of item.
-        geometry_type = item.get_geometry_type()
-
         self.cubit.cmd("create block {}".format(block_id))
 
         if not isinstance(item, CubitGroup):
             cubit_scheme, cubit_element_type = el_type.get_cubit_names()
+            object_type_string = item.get_object_type().get_cubit_string()
 
             # Set the meshing scheme for this element type.
             self.cubit.cmd(
-                "{} {} scheme {}".format(
-                    geometry_type.get_cubit_string(), item.id(), cubit_scheme
-                )
+                "{} {} scheme {}".format(object_type_string, item.id(), cubit_scheme)
             )
 
             self.cubit.cmd(
-                "block {} {} {}".format(
-                    block_id, geometry_type.get_cubit_string(), item.id()
-                )
+                "block {} {} {}".format(block_id, object_type_string, item.id())
             )
             self.cubit.cmd(
                 "block {} element type {}".format(block_id, cubit_element_type)
@@ -284,25 +278,30 @@ class CubitPy(object):
             already exists an error will be raised.
         """
 
+        # Get the type of geometry that this node set represents.
+        if geometry_type is not None:
+            if not isinstance(item, CubitGroup):
+                raise ValueError(
+                    "If a geometry type is given, the item must be a CubitGroup, but got {}".format(
+                        type(item)
+                    )
+                )
+        else:
+            geometry_type = item.get_pure_geometry_type()
+
         # Check and get the node set id for the new node set.
         node_set_id = _get_and_check_ids(
             "nodeset", self.node_sets, self.cubit.get_nodeset_id_list(), node_set_id
         )
 
-        # Get element type of item if it was not explicitly given.
-        if geometry_type is None:
-            geometry_type = item.get_geometry_type()
-
         self.cubit.cmd("create nodeset {}".format(node_set_id))
         if not isinstance(item, CubitGroup):
-            # Add the geometries to the node set in cubit.
             self.cubit.cmd(
                 "nodeset {} {} {}".format(
-                    node_set_id, geometry_type.get_cubit_string(), item.id()
+                    node_set_id, item.get_object_type().get_cubit_string(), item.id()
                 )
             )
         else:
-            # Add the group to the node set in cubit.
             item.add_to_nodeset(node_set_id)
 
         self._name_created_set("nodeset", node_set_id, name, item)
@@ -342,6 +341,8 @@ class CubitPy(object):
             funct = self.surface
         elif geometry_type == cupy.geometry.volume:
             funct = self.volume
+        elif geometry_type == cupy.geometry.body:
+            funct = self.body
         else:
             raise ValueError("Got unexpected geometry type!")
 
@@ -349,20 +350,19 @@ class CubitPy(object):
             item_ids = self.get_ids(geometry_type)
         return [funct(index) for index in item_ids]
 
-    def set_line_interval(self, item, n_el):
+    def set_line_interval(self, item, n_el: int) -> None:
         """Set the number of elements along a line.
 
-        Args
-        ----
+        Args:
         item: cubit.curve
             The line that will be seeded into the intervals.
-        n_el: int
+        n_el:
             Number of intervals along line.
         """
 
         # Check if item is line.
-        if not item.get_geometry_type() == cupy.geometry.curve:
-            raise TypeError("Expected line, got {}".format(type(item)))
+        if not item.get_object_type() == cupy.geometry.curve:
+            raise TypeError("Expected curve, got {}".format(type(item)))
         self.cubit.cmd("curve {} interval {} scheme equal".format(item.id(), n_el))
 
     def _export_cub(self, path):
@@ -503,7 +503,7 @@ class CubitPy(object):
         # Export the input file in YAML format
         input_file.dump(yaml_path)
 
-    def group(self, **kwargs):
+    def group(self, **kwargs) -> CubitGroup:
         """Reference a group in cubit.
 
         Depending on the passed keyword arguments the group is created
@@ -544,7 +544,7 @@ class CubitPy(object):
     def cmd_return_dict(
         self,
         cmd: str,
-        geometry_types: list[GeometryType],
+        geometry_types: list[GeometryType] | None = None,
         *,
         filter_sheet_bodies: bool = True,
     ):
@@ -553,6 +553,7 @@ class CubitPy(object):
         Args:
             cmd: The cubit command to run.
             geometry_types: The geometry types that should be checked for new geometries.
+                If `None`, all geometry types are checked.
             filter_sheet_bodies: If volumes that are sheet bodies should be ignored.
                 Defaults to true.
 
@@ -560,6 +561,9 @@ class CubitPy(object):
             A dictionary of the created geometry objects. The dictionary keys are the
             geometry types, the values are lists containing the respective objects.
         """
+
+        if geometry_types is None:
+            geometry_types = list(cupy.geometry)
 
         # Store the already existing ids for all requested geometry types.
         geometry_ids_before = {

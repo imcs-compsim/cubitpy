@@ -32,6 +32,7 @@ class GeometryType(Enum):
     curve = auto()
     surface = auto()
     volume = auto()
+    body = auto()
 
     def get_cubit_string(self):
         """Return the string that represents this item in cubit."""
@@ -44,6 +45,8 @@ class GeometryType(Enum):
             return "surface"
         elif self == self.volume:
             return "volume"
+        elif self == self.body:
+            return "body"
         else:
             raise ValueError("Got unexpected type {}!".format(self))
 
@@ -107,14 +110,11 @@ class FiniteElementObject(Enum):
 class CubitItems(Enum):
     """Enum for cubit internal items such as groups."""
 
-    body = auto()
     group = auto()
 
     def get_cubit_string(self) -> str:
         """Return the string that represents this item in cubit."""
-        if self == self.body:
-            return "body"
-        elif self == self.group:
+        if self == self.group:
             return "group"
         raise ValueError(f"Got unexpected type {self}!")
 

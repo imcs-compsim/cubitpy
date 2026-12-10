@@ -25,6 +25,7 @@ import copy
 import os
 import shutil
 import subprocess
+from itertools import chain
 from pathlib import Path
 
 import numpy as np
@@ -71,6 +72,16 @@ PYTEST_PARAMETERIZE_EXO = [
     "export_exo,name",
     ((False, "without_exo"), (True, "with_exo")),
 ]
+
+
+def get_empty_items_dict() -> dict:
+    """Get an empty items dict that can be filled up for reference results."""
+    return {
+        item_type: []
+        for item_type in chain(
+            cupy.geometry, cupy.finite_element_object, cupy.cubit_items
+        )
+    }
 
 
 def check_tmp_dir():
@@ -1156,7 +1167,7 @@ def test_point_coupling():
 
     # Check each node with each other node. If they are at the same
     # position, add a coupling.
-    surf = surfaces.get_geometry_objects(cupy.geometry.surface)
+    surf = surfaces.surfaces()
 
     # Sort the node IDs, by doing so the results are independent of the ordering
     # of the node IDs returned by cubit (which can change between versions).
@@ -1472,6 +1483,207 @@ def test_groups_multiple_sets(group_get_by):
     ]
     # Compare the input file created for 4C.
     compare_yaml(cubit)
+
+
+def test_group_get_item_ids():
+    """Test that the get_item_ids method works as expected.
+
+    This also tests that groups can be added to other groups.
+    """
+
+    cubit = CubitPy()
+    brick = cubit.brick(4, 2, 1)
+    brick.mesh()
+
+    group_1 = cubit.group(add_value="add surface 5 curve 1 hex 7")
+    group_2 = cubit.group()
+    group_2.add(
+        "add volume 1 surface 2 3 curve 3 6 vertex 1 2 3 node 3 5 6 hex 17 27 69"
+    )
+    group_2.add(brick)
+    group_2.add(group_1)
+
+    reference_results = get_empty_items_dict()
+    reference_results[cupy.geometry.volume] = [1]
+    reference_results[cupy.geometry.surface] = [2, 3]
+    reference_results[cupy.geometry.curve] = [3, 6]
+    reference_results[cupy.geometry.vertex] = [1, 2, 3]
+    reference_results[cupy.geometry.body] = [1]
+    reference_results[cupy.finite_element_object.node] = [3, 5, 6]
+    reference_results[cupy.finite_element_object.hex] = [17, 27, 69]
+    reference_results[cupy.cubit_items.group] = [2]
+    assert reference_results == group_2.get_item_ids()
+
+    del reference_results[cupy.cubit_items.group]
+    reference_results[cupy.geometry.surface] = [2, 3, 5]
+    reference_results[cupy.geometry.curve] = [1, 3, 6]
+    reference_results[cupy.finite_element_object.hex] = [7, 17, 27, 69]
+    assert reference_results == group_2.get_item_ids(resolve_sub_groups=True)
+
+
+def test_group_get_geometry_items():
+    """Test that the get_geometry_items method for groups works as expected."""
+
+    cubit = CubitPy()
+    block_1 = cubit.brick(1, 1, 0.25)
+    _dummy_block = cubit.brick(0.5, 0.5, 0.5)
+    cubit.cmd(f"webcut {formatter(block_1)} with general plane xz imprint merge")
+
+    group_bodies = cubit.group(add_value=f"add body 1 3")
+    group_volumes = cubit.group(add_value=f"add volume 1 3")
+    group_surfaces = cubit.group(add_value=f"add surface 3 13 15 19")
+    group_curves = cubit.group(add_value=f"add curve 9 27 30 38")
+    group_vertices = cubit.group(add_value=f"add vertex 2 20")
+
+    reference_results = {
+        cupy.geometry.body: {
+            cupy.geometry.body: [1, 3],
+            cupy.geometry.volume: [1, 3],
+            cupy.geometry.surface: [3, 5, 13, 14, 15, 16, 17, 19, 20, 21, 22],
+            cupy.geometry.curve: [
+                2,
+                4,
+                6,
+                8,
+                9,
+                10,
+                11,
+                12,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                31,
+                32,
+                37,
+                38,
+                39,
+                40,
+            ],
+            cupy.geometry.vertex: [1, 2, 3, 4, 5, 6, 7, 8, 17, 18, 19, 20],
+        },
+        cupy.geometry.volume: {
+            cupy.geometry.body: [1, 3],
+            cupy.geometry.volume: [1, 3],
+            cupy.geometry.surface: [3, 5, 13, 14, 15, 16, 17, 19, 20, 21, 22],
+            cupy.geometry.curve: [
+                2,
+                4,
+                6,
+                8,
+                9,
+                10,
+                11,
+                12,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                31,
+                32,
+                37,
+                38,
+                39,
+                40,
+            ],
+            cupy.geometry.vertex: [1, 2, 3, 4, 5, 6, 7, 8, 17, 18, 19, 20],
+        },
+        cupy.geometry.surface: {
+            cupy.geometry.body: [1, 3],
+            cupy.geometry.volume: [1, 3],
+            cupy.geometry.surface: [3, 13, 15, 19],
+            cupy.geometry.curve: [4, 6, 9, 10, 12, 25, 26, 27, 28, 29, 31, 37, 38],
+            cupy.geometry.vertex: [1, 2, 4, 5, 6, 7, 17, 18, 19, 20],
+        },
+        cupy.geometry.curve: {
+            cupy.geometry.body: [1, 3],
+            cupy.geometry.volume: [1, 3],
+            cupy.geometry.surface: [3, 13, 14, 15, 17, 19, 21],
+            cupy.geometry.curve: [9, 27, 30, 38],
+            cupy.geometry.vertex: [1, 2, 4, 7, 19, 20],
+        },
+        cupy.geometry.vertex: {
+            cupy.geometry.body: [1, 3],
+            cupy.geometry.volume: [1, 3],
+            cupy.geometry.surface: [5, 13, 14, 17, 19, 21],
+            cupy.geometry.curve: [2, 12, 27, 28, 30, 38],
+            cupy.geometry.vertex: [2, 20],
+        },
+    }
+
+    attributes_and_types = [
+        ("bodies", cupy.geometry.body),
+        ("volumes", cupy.geometry.volume),
+        ("surfaces", cupy.geometry.surface),
+        ("curves", cupy.geometry.curve),
+        ("vertices", cupy.geometry.vertex),
+    ]
+    for group, group_type in [
+        (group_bodies, cupy.geometry.body),
+        (group_volumes, cupy.geometry.volume),
+        (group_surfaces, cupy.geometry.surface),
+        (group_curves, cupy.geometry.curve),
+        (group_vertices, cupy.geometry.vertex),
+    ]:
+        for attribute, target_type in attributes_and_types:
+            items = getattr(group, attribute)()
+            for item in items:
+                assert item.get_object_type() == target_type
+            item_ids = [item.id() for item in items]
+            assert item_ids == reference_results[group_type][target_type]
+
+
+def test_group_get_pure_geometry_type():
+    """Test that the get_geometry_type method for groups works as expected."""
+
+    cubit = CubitPy()
+
+    brick_1 = cubit.brick(4, 2, 1)
+    brick_2 = cubit.brick(4, 2, 1)
+    group_1 = cubit.group()
+    group_1.add([brick_1, brick_2.volumes()[0]])
+    assert group_1.get_pure_geometry_type() == cupy.geometry.volume
+
+    vertices = [
+        cubit.create_vertex(0, 0, 0),
+        cubit.create_vertex(4, 0, 0),
+        cubit.create_vertex(4, 2, 0),
+        cubit.create_vertex(0, 2, 0),
+    ]
+    curves = [
+        cubit.create_curve(v1, v2)
+        for v1, v2 in zip(vertices, vertices[1:] + vertices[:1])
+    ]
+    surface_body = cubit.create_surface(curves)
+    group_2 = cubit.group()
+    group_2.add([surface_body, brick_1.surfaces()[3]])
+    assert group_2.get_pure_geometry_type() == cupy.geometry.surface
+
+
+def test_get_pure_geometry_type():
+    """Test that the get_pure_geometry_type method works as expected."""
+
+    cubit = CubitPy()
+
+    brick = cubit.brick(4, 2, 1)
+    assert brick.get_pure_geometry_type() == cupy.geometry.volume
+
+    vertices = [
+        cubit.create_vertex(0, 0, 0),
+        cubit.create_vertex(4, 0, 0),
+        cubit.create_vertex(4, 2, 0),
+        cubit.create_vertex(0, 2, 0),
+    ]
+    curves = [
+        cubit.create_curve(v1, v2)
+        for v1, v2 in zip(vertices, vertices[1:] + vertices[:1])
+    ]
+    surface_body = cubit.create_surface(curves)
+    assert surface_body.get_pure_geometry_type() == cupy.geometry.surface
 
 
 def test_reset_block():
@@ -2181,25 +2393,25 @@ def test_cmd_return():
     cubit = CubitPy()
 
     center = cubit.cmd_return("create vertex 0 0 0", cupy.geometry.vertex)
-    assert center.get_geometry_type() == cupy.geometry.vertex
+    assert center.get_object_type() == cupy.geometry.vertex
     assert center.id() == 1
 
     arc_1 = cubit.cmd_return(
         f"create curve arc center {formatter(center)} radius 1 full",
         cupy.geometry.curve,
     )
-    assert arc_1.get_geometry_type() == cupy.geometry.curve
+    assert arc_1.get_object_type() == cupy.geometry.curve
     assert arc_1.id() == 1
 
     center = cubit.cmd_return("create vertex 0.1 0 0", cupy.geometry.vertex)
-    assert center.get_geometry_type() == cupy.geometry.vertex
+    assert center.get_object_type() == cupy.geometry.vertex
     assert center.id() == 3
 
     arc_2 = cubit.cmd_return(
         f"create curve arc center {formatter(center)} radius 2 full",
         cupy.geometry.curve,
     )
-    assert arc_2.get_geometry_type() == cupy.geometry.curve
+    assert arc_2.get_object_type() == cupy.geometry.curve
     assert arc_2.id() == 2
 
     # We check the volume here as well, as in CoreForm a sheet body is created here that Cubit
@@ -2209,7 +2421,7 @@ def test_cmd_return():
         [cupy.geometry.surface, cupy.geometry.volume],
     )
     for surface in create_surface_geometry[cupy.geometry.surface]:
-        assert surface.get_geometry_type() == cupy.geometry.surface
+        assert surface.get_object_type() == cupy.geometry.surface
     assert [item.id() for item in create_surface_geometry[cupy.geometry.surface]] == [1]
     assert len(create_surface_geometry[cupy.geometry.volume]) == 0
 
@@ -2222,11 +2434,12 @@ def test_cmd_return():
             cupy.geometry.volume,
         ],
     )
-    assert len(sweep_geometry) == 4
+    assert len(sweep_geometry) == 5
     assert [item.id() for item in sweep_geometry[cupy.geometry.vertex]] == [5, 6]
     assert [item.id() for item in sweep_geometry[cupy.geometry.curve]] == [3, 4, 5, 6]
     assert [item.id() for item in sweep_geometry[cupy.geometry.surface]] == [2, 3, 4]
     assert [item.id() for item in sweep_geometry[cupy.geometry.volume]] == [1]
+    assert [item.id() for item in sweep_geometry[cupy.geometry.body]] == [1]
 
 
 def test_dump_numpy_array():
@@ -2359,6 +2572,9 @@ def test_object_formatter():
 
     brick_3 = cubit.cmd_return("brick x 1 y 2 z 3", cupy.geometry.volume)
     brick_4 = cubit.cmd_return("brick x 1 y 2 z 3", cupy.geometry.volume)
+
+    volume_group = cubit.group(add_value=[brick_1, "add volume 2"])
+    assert "volume 1 2" == formatter(volume_group)
 
     surface_group_1 = cubit.group(add_value="add surface with x_coord > 0.01")
 

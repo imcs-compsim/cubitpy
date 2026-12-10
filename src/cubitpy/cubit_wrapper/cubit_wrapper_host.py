@@ -339,14 +339,19 @@ class CubitObject(CubitObjectBase):
         """Return the type of this object."""
         return self.object_type
 
-    def get_geometry_type(self) -> GeometryType:
+    def get_pure_geometry_type(self) -> GeometryType:
         """Return the type of this item."""
-
         object_type = self.get_object_type()
-        if object_type == cupy.cubit_items.body:
-            raise TypeError("The item is a body, not a pure geometry!")
-        else:
-            return object_type
+        if not object_type in cupy.geometry:
+            raise TypeError(
+                f"Did not get a valid geometry from the CubitObject, got {object_type}"
+            )
+        if object_type == cupy.geometry.body:
+            if self.is_sheet_body():
+                return cupy.geometry.surface
+            else:
+                return cupy.geometry.volume
+        return object_type
 
     def get_node_ids(self):
         """Return a list with the node IDs (index 1) of this object."""
@@ -380,7 +385,7 @@ def cubit_object_factory(cubit_connect: CubitConnect, cubit_data_list: list):
         "cubitpy_curve": cupy.geometry.curve,
         "cubitpy_surface": cupy.geometry.surface,
         "cubitpy_volume": cupy.geometry.volume,
-        "cubitpy_body": cupy.cubit_items.body,
+        "cubitpy_body": cupy.geometry.body,
     }
 
     object_type = cubit_data_list[2]
