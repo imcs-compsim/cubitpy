@@ -94,7 +94,7 @@ def formatter(*args, geometry_type=None) -> str:
             # First check if the object is a body. In that case, we try to get the underlying
             # geometry (surface or volume).
             object_type = argument.get_object_type()
-            if object_type == "body":
+            if object_type == cupy.cubit_items.body:
                 if argument.is_sheet_body():
                     geometry_type = cupy.geometry.surface
                     objects = argument.surfaces()

@@ -326,7 +326,7 @@ class CubitObject(object):
             "cubitpy_curve": cupy.geometry.curve,
             "cubitpy_surface": cupy.geometry.surface,
             "cubitpy_volume": cupy.geometry.volume,
-            "cubitpy_body": "body",
+            "cubitpy_body": cupy.cubit_items.body,
         }
         if string_representation not in mapping:
             raise TypeError(
@@ -340,7 +340,7 @@ class CubitObject(object):
         """Return the type of this item."""
 
         object_type = self.get_object_type()
-        if object_type == "body":
+        if object_type not in cupy.geometry:
             raise TypeError("The item is a body, not a pure geometry!")
         else:
             return object_type
