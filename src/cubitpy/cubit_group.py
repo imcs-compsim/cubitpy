@@ -29,7 +29,7 @@ from cubitpy.cubit_wrapper.cubit_wrapper_host import CubitObject
 from cubitpy.cubitpy_types import GeometryType
 
 
-class CubitGroup(object):
+class CubitGroup:
     """This object helps to represent groups in cubit."""
 
     def __init__(
@@ -186,12 +186,6 @@ class CubitGroup(object):
         else:
             raise TypeError("Error in get_pure_geometry_type")
 
-    def get_geometry_objects(self, item_type):
-        """Get a list of all items in the group for the given geometry_type."""
-        return self.cubit.get_items(
-            item_type, item_ids=self.get_item_ids_from_type(item_type)
-        )
-
     def get_item_ids_from_type(self, item_type):
         """Get the IDs of a certain type of item in this group."""
 
@@ -262,6 +256,79 @@ class CubitGroup(object):
 
         return {item_type: sorted(ids) for item_type, ids in group_items.items()}
 
+    def get_geometry_objects(self, target_type: GeometryType):
+        """Return a list of all geometry entries in this group.
+
+        Args:
+            target_type: The type of geometry to get.
+
+        Returns:
+            List of geometry entries in this group. This includes all entries in
+            subgroups and child / parent relationships. The list is sorted by ID.
+        """
+        target_ids_set = set()
+        for cubit_type, item_list in self.get_item_ids(resolve_sub_groups=True).items():
+            if cubit_type in cupy.geometry:
+                for item in item_list:
+                    target_ids_set.update(
+                        self.cubit.get_relatives(
+                            cubit_type.get_cubit_string(),
+                            item,
+                            target_type.get_cubit_string(),
+                        )
+                    )
+        target_ids = list(target_ids_set)
+        target_ids.sort()
+        return [
+            getattr(self.cubit, target_type.get_cubit_string())(item_id)
+            for item_id in target_ids
+        ]
+
+    def vertices(self):
+        """Return a list of all vertices in this group.
+
+        Returns:
+            List of vertices in this group. This includes all entries in
+            subgroups and child / parent relationships. The list is sorted by ID.
+        """
+        return self.get_geometry_objects(cupy.geometry.vertex)
+
+    def curves(self):
+        """Return a list of all curves in this group.
+
+        Returns:
+            List of curves in this group. This includes all entries in
+            subgroups and child / parent relationships. The list is sorted by ID.
+        """
+        return self.get_geometry_objects(cupy.geometry.curve)
+
+    def surfaces(self):
+        """Return a list of all surfaces in this group.
+
+        Returns:
+            List of surfaces in this group. This includes all entries in
+            subgroups and child / parent relationships. The list is sorted by ID.
+        """
+        return self.get_geometry_objects(cupy.geometry.surface)
+
+    def volumes(self):
+        """Return a list of all volumes in this group.
+
+        Returns:
+            List of volumes in this group. This includes all entries in
+            subgroups and child / parent relationships. The list is sorted by ID.
+        """
+        return self.get_geometry_objects(cupy.geometry.volume)
+
+    def bodies(self):
+        """Return a list of all bodies in this group.
+
+        Returns:
+            List of bodies in this group. This includes all entries in
+            subgroups and child / parent relationships. The list is sorted by ID.
+        """
+        return self.get_geometry_objects(cupy.geometry.body)
+
     def add_to_block(self, block_id, el_type):
         """Add the items of this group to a block in cubit. If there are
         explicit elements in this group, they are also added to the block.
@@ -282,20 +349,20 @@ class CubitGroup(object):
         ):
             raise NotImplementedError("This case is not implemented")
 
-        # TODO, use the get objects here
-        group_items = self.get_item_ids()
+        group_items = self.get_item_ids(resolve_sub_groups=True)
         cubit_scheme, cubit_element_type = el_type.get_cubit_names()
 
         # Set element type and meshing scheme for each geometry item in the group.
-        for i in group_items[self_geometry]:
-            self.cubit.cmd(
-                "{} {} scheme {}".format(
-                    self_geometry.get_cubit_string(), i, cubit_scheme
+        for geometry_type in [self_geometry, cupy.geometry.body]:
+            for i in group_items[geometry_type]:
+                self.cubit.cmd(
+                    "{} {} scheme {}".format(
+                        geometry_type.get_cubit_string(), i, cubit_scheme
+                    )
                 )
-            )
-            self.cubit.cmd(
-                "block {} element type {}".format(block_id, cubit_element_type)
-            )
+                self.cubit.cmd(
+                    "block {} element type {}".format(block_id, cubit_element_type)
+                )
 
         self.cubit.cmd(f"block {block_id} add group {self._id}")
 

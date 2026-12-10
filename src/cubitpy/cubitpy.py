@@ -503,7 +503,7 @@ class CubitPy(object):
         # Export the input file in YAML format
         input_file.dump(yaml_path)
 
-    def group(self, **kwargs):
+    def group(self, **kwargs) -> CubitGroup:
         """Reference a group in cubit.
 
         Depending on the passed keyword arguments the group is created
