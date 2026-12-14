@@ -25,6 +25,7 @@ import copy
 import os
 import shutil
 import subprocess
+import sys
 from itertools import chain
 from pathlib import Path
 
@@ -1032,7 +1033,8 @@ def test_contact_condition_surface_to_surface():
 
 
 @pytest.mark.xfail(
-    reason="This test fails due to mismatching results on macOS and Linux"
+    sys.platform == "darwin",
+    reason="This test fails due to mismatching results on macOS and Linux",
 )
 def test_fluid_functionality():
     """Test fluid conditions and fluid mesh creation."""
