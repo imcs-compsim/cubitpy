@@ -392,8 +392,8 @@ def cubit_object_factory(cubit_connect: CubitConnect, cubit_data_list: list):
     if object_type == "cubitpy_module":
         return CubitObjectMain(cubit_connect, cubit_data_list[0], cubit_data_list[1])
     elif object_type == "cubitpy_mesh_import":
-        return CubitObject(
-            cubit_connect, cubit_data_list[0], cubit_data_list[1], "cubitpy_mesh_import"
+        return CubitObjectBase(
+            cubit_connect, cubit_data_list[0], cubit_data_list[1], object_type
         )
     elif object_type in object_type_mapping:
         return CubitObject(
