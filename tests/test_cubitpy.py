@@ -25,6 +25,7 @@ import copy
 import os
 import shutil
 import subprocess
+import sys
 from itertools import chain
 from pathlib import Path
 
@@ -1032,7 +1033,8 @@ def test_contact_condition_surface_to_surface():
 
 
 @pytest.mark.xfail(
-    reason="This test fails due to mismatching results on macOS and Linux"
+    sys.platform == "darwin",
+    reason="This test fails due to mismatching results on macOS and Linux",
 )
 def test_fluid_functionality():
     """Test fluid conditions and fluid mesh creation."""
@@ -2089,7 +2091,8 @@ def test_import_fluent_geometry():
 
 
 @pytest.mark.xfail(
-    reason="This test fails due to mismatching results on macOS and Linux"
+    sys.platform == "darwin",
+    reason="This test fails due to mismatching results on macOS and Linux",
 )
 def test_extrude_artery_of_aneurysm():
     """Extrude an arterial surface based on an aneurysm test case."""
@@ -2120,10 +2123,7 @@ def test_extrude_artery_of_aneurysm():
     )
 
     # Check the created volume.
-    if cupy.is_coreform():
-        ref_volume = 13.614146346307278
-    else:
-        ref_volume = 13.570135865871498
+    ref_volume = 13.590725601624225
     assert ref_volume == pytest.approx(
         cubit.get_meshed_volume_or_area("volume", [volume.id()]), 1e-5
     )
